@@ -43,6 +43,8 @@ add_library(${target} STATIC
   core/CoreProcess.cpp
   core/CoreProcess.h
   core/NetworkMonitor.cpp
+  core/LoginItem.cpp
+  core/LoginItem.h
   core/NetworkMonitor.h
   core/StaticIpLock.cpp
   core/StaticIpLock.h
