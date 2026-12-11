@@ -44,6 +44,8 @@ add_library(${target} STATIC
   core/CoreProcess.h
   core/NetworkMonitor.cpp
   core/NetworkMonitor.h
+  core/StaticIpLock.cpp
+  core/StaticIpLock.h
   dialogs/AboutDialog.cpp
   dialogs/AboutDialog.h
   dialogs/AboutDialog.ui
@@ -124,3 +126,8 @@ target_link_libraries(${target}
     net
     Qt6::Widgets
 )
+
+if(WIN32)
+  # ShellExecuteExW (elevated PowerShell for "Lock IP")
+  target_link_libraries(${target} PRIVATE shell32)
+endif()

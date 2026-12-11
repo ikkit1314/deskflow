@@ -28,6 +28,8 @@
 class QAction;
 class QMenu;
 class QLocalServer;
+class QPushButton;
+class StaticIpLock;
 
 class DeskflowApplication;
 class LogDock;
@@ -141,6 +143,9 @@ private:
   void toggleCanRunCore(bool enableButtons);
   void remoteHostChanged(const QString &newRemoteHost);
   void updateIpLabel(const QStringList &addresses);
+  void setupLockIpButton();
+  void updateLockIpButton();
+  void lockIpClicked();
   void updateTimeoutDelay(int newDelay);
   void setHelpFilePath();
   void showHelpViewer() const;
@@ -206,6 +211,13 @@ private:
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;
   QString m_currentIpAddress;
+
+  // Fork: "Lock IP" turns the server's current DHCP address into a static one (Windows)
+  QPushButton *m_btnLockIp = nullptr;
+  StaticIpLock *m_staticIpLock = nullptr;
+  QString m_ipStateFor;
+  bool m_ipIsStatic = false;
+  bool m_ipStateKnown = false;
 
   // Server IP strategy optimization
   QStringList m_serverStartIPs;

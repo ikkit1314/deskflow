@@ -27,11 +27,13 @@
 #include "gui/Messages.h"
 #include "gui/TlsUtility.h"
 #include "gui/core/CoreProcess.h"
+#include "gui/core/StaticIpLock.h"
 #include "gui/ipc/DaemonIpcClient.h"
 #include "gui/widgets/LogDock.h"
 #include "net/FingerprintDatabase.h"
 #include "widgets/StatusBar.h"
 
+#include <QBoxLayout>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QDesktopServices>
@@ -82,6 +84,7 @@ MainWindow::MainWindow()
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
+  setupLockIpButton();
 
   setWindowIcon(QIcon::fromTheme(kRevFqdnName));
 
@@ -538,6 +541,8 @@ void MainWindow::updateModeControls()
 
   if (ui->lblIpAddresses->isVisible())
     updateNetworkInfo();
+
+  updateLockIpButton();
 
   if (isServer) {
     m_networkMonitor->startMonitoring();
@@ -1280,6 +1285,121 @@ void MainWindow::updateIpLabel(const QStringList &addresses)
 
   ui->lblIpAddresses->setText(labelText);
   ui->lblIpAddresses->setToolTip(mode == CoreMode::Server ? toolTipText : QString());
+
+  if (m_staticIpLock && mode == CoreMode::Server && IPValid && m_currentIpAddress != m_ipStateFor) {
+    m_ipStateFor = m_currentIpAddress;
+    m_ipStateKnown = false;
+    m_staticIpLock->queryState(m_currentIpAddress);
+  }
+  updateLockIpButton();
+}
+
+void MainWindow::setupLockIpButton()
+{
+  if (!StaticIpLock::isSupported())
+    return;
+
+  auto *layout = qobject_cast<QBoxLayout *>(ui->lblIpAddresses->parentWidget()->layout());
+  if (!layout)
+    return;
+
+  m_staticIpLock = new StaticIpLock(this);
+  m_btnLockIp = new QPushButton(this);
+  m_btnLockIp->setVisible(false);
+  m_btnLockIp->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+  layout->insertWidget(layout->indexOf(ui->lblIpAddresses) + 1, m_btnLockIp);
+
+  connect(m_btnLockIp, &QPushButton::clicked, this, &MainWindow::lockIpClicked);
+
+  connect(m_staticIpLock, &StaticIpLock::stateKnown, this, [this](const QString &ip, bool isStatic) {
+    if (ip != m_ipStateFor)
+      return;
+    m_ipIsStatic = isStatic;
+    m_ipStateKnown = true;
+    updateLockIpButton();
+  });
+
+  connect(
+      m_staticIpLock, &StaticIpLock::applyFinished, this,
+      [this](const QString &ip, bool lock, StaticIpLock::Result result) {
+        using enum StaticIpLock::Result;
+        if (result == Cancelled) {
+          updateLockIpButton();
+          return;
+        }
+        if (result == Ok || result == AlreadyDone) {
+          m_ipStateFor = ip;
+          m_ipIsStatic = lock;
+          m_ipStateKnown = true;
+          updateLockIpButton();
+          if (lock) {
+            QMessageBox::information(
+                this, tr("IP locked"),
+                tr("This computer will now always use %1.\n\n"
+                   "On each client, enter %1 as the server address once.")
+                    .arg(ip)
+            );
+          } else {
+            QMessageBox::information(
+                this, tr("IP unlocked"), tr("This computer gets its IP address automatically again (DHCP).")
+            );
+          }
+          return;
+        }
+        updateLockIpButton();
+        const auto reason = result == AddressNotFound ? tr("%1 is no longer assigned to this computer.").arg(ip)
+                                                      : tr("Windows could not change the network adapter settings.");
+        QMessageBox::warning(this, lock ? tr("Lock IP failed") : tr("Unlock IP failed"), reason);
+      }
+  );
+}
+
+void MainWindow::updateLockIpButton()
+{
+  if (!m_btnLockIp)
+    return;
+
+  const bool isServer = m_coreProcess.mode() == Settings::CoreMode::Server;
+  const bool haveIp = !m_currentIpAddress.isEmpty() && ui->lblIpAddresses->isVisible();
+  m_btnLockIp->setVisible(isServer && haveIp && m_ipStateKnown && m_ipStateFor == m_currentIpAddress);
+  m_btnLockIp->setEnabled(!m_staticIpLock->isBusy());
+
+  if (m_ipIsStatic) {
+    m_btnLockIp->setText(tr("Unlock IP"));
+    m_btnLockIp->setToolTip(
+        tr("This computer always uses %1. Click to go back to getting an IP automatically.").arg(m_currentIpAddress)
+    );
+  } else {
+    m_btnLockIp->setText(tr("Lock IP"));
+    m_btnLockIp->setToolTip(
+        tr("Keep %1 as this computer's IP so clients never need a new address.").arg(m_currentIpAddress)
+    );
+  }
+}
+
+void MainWindow::lockIpClicked()
+{
+  if (!m_staticIpLock || m_staticIpLock->isBusy() || m_currentIpAddress.isEmpty())
+    return;
+
+  const auto ip = m_currentIpAddress;
+  const bool lock = !m_ipIsStatic;
+
+  const auto text = lock ? tr("Make %1 this computer's permanent IP address?\n\n"
+                              "The current gateway and DNS are kept, so the internet keeps working. "
+                              "Windows will ask for admin permission once.\n\n"
+                              "Tip: if your router can reserve IPs, reserving %1 for this PC as well "
+                              "stops the router from ever giving it to another device.")
+                               .arg(ip)
+                         : tr("Go back to getting an IP address automatically?\n\n"
+                              "The IP may change again and clients would then need the new address. "
+                              "Windows will ask for admin permission once.");
+
+  if (QMessageBox::question(this, lock ? tr("Lock IP") : tr("Unlock IP"), text) != QMessageBox::Yes)
+    return;
+
+  m_staticIpLock->apply(ip, lock);
+  updateLockIpButton();
 }
 
 void MainWindow::updateTimeoutDelay(int newDelay)
