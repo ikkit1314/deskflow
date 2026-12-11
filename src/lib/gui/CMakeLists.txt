@@ -31,6 +31,8 @@ add_library(${target} STATIC
   StyleUtils.h
   TlsUtility.cpp
   TlsUtility.h
+  Updater.cpp
+  Updater.h
   VersionChecker.cpp
   VersionChecker.h
   config/ComputerConfig.h

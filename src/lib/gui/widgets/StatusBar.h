@@ -31,6 +31,8 @@ public:
   void setSecurityLevel(const QString &securityLevel);
   void setBtnFingerprintVisible(bool visible);
   void updateFound(const QString &version);
+  /// Replaces the "Update available" text while an update downloads or installs.
+  void setUpdateStatus(const QString &status, const QString &toolTip = {});
 
 Q_SIGNALS:
   void requestShowMyFingerprints();
@@ -49,6 +51,7 @@ private:
   QLabel *m_lblVersion = nullptr;
   bool m_encrypted = false;
   QString m_securityLevel;
+  QString m_updateStatus;
   int m_connectionInterval = -1;
   QTimer *m_retryTimer = nullptr;
 };

@@ -15,6 +15,7 @@
 #include <QSystemTrayIcon>
 #include <QUrl>
 
+#include "Updater.h"
 #include "VersionChecker.h"
 #include "config/ServerConfig.h"
 #include "gui/core/CoreProcess.h"
@@ -99,6 +100,9 @@ private:
   void clearSettings();
   void openAboutDialog();
   void openGetNewVersionUrl() const;
+  void installUpdate();
+  void updateAssetFound(const QString &version, const QUrl &url, qint64 size);
+  void quitForUpdate();
   void openSettings();
   void startCore();
   void stopCore();
@@ -172,6 +176,10 @@ private:
   inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
 
   VersionChecker m_versionChecker;
+  Updater m_updater;
+  QTimer *m_updateCheckTimer = nullptr;
+  QString m_failedUpdateVersion;
+  QString m_versionToInstall;
   bool m_secureSocket = false;
   bool m_saveOnExit = true;
   bool m_clientErrorVisible = false;

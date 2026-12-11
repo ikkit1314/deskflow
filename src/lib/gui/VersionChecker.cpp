@@ -9,6 +9,7 @@
 #include "common/Settings.h"
 #include "common/VersionInfo.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
@@ -55,7 +56,8 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
 
   qDebug("version check server success, http status: %d", httpStatus);
 
-  const auto newestVersion = parseVersionResponse(reply->readAll());
+  const auto body = reply->readAll();
+  const auto newestVersion = parseVersionResponse(body);
   qDebug("version check response: %s", qPrintable(newestVersion));
 
   if (newestVersion.isEmpty()) {
@@ -67,6 +69,11 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
     qWarning().noquote() //
         << QStringLiteral("current version %1 out of date, update available: %2").arg(kVersion, newestVersion);
     Q_EMIT updateFound(newestVersion);
+    const auto asset = parseAsset(body, platformAssetSuffix());
+    if (asset.url.isValid()) {
+      qDebug().noquote() << "update installer:" << asset.url.toString();
+      Q_EMIT updateAssetFound(newestVersion, asset.url, asset.size);
+    }
   } else {
     qDebug().noquote() << QStringLiteral("current version %1 is upto date").arg(kVersion);
   }
@@ -89,6 +96,41 @@ QString VersionChecker::parseVersionResponse(const QByteArray &body)
   if (version.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
     version.remove(0, 1);
   return version;
+}
+
+QString VersionChecker::platformAssetSuffix()
+{
+  // Must match the package names made by .github/workflows/fork-release.yml
+#if defined(Q_OS_WIN) && defined(Q_PROCESSOR_X86_64)
+  return QStringLiteral("-win-x64.msi");
+#elif defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+  return QStringLiteral("-macos-arm64.dmg");
+#else
+  return {};
+#endif
+}
+
+VersionChecker::Asset VersionChecker::parseAsset(const QByteArray &body, const QString &assetSuffix)
+{
+  if (assetSuffix.isEmpty())
+    return {};
+
+  const auto json = QJsonDocument::fromJson(body);
+  if (!json.isObject())
+    return {};
+
+  const auto assets = json.object().value(QStringLiteral("assets")).toArray();
+  for (const auto &value : assets) {
+    const auto asset = value.toObject();
+    const auto name = asset.value(QStringLiteral("name")).toString();
+    if (!name.endsWith(assetSuffix, Qt::CaseInsensitive))
+      continue;
+    const QUrl url(asset.value(QStringLiteral("browser_download_url")).toString());
+    if (url.scheme() != QStringLiteral("https"))
+      continue;
+    return {url, static_cast<qint64>(asset.value(QStringLiteral("size")).toDouble())};
+  }
+  return {};
 }
 
 int VersionChecker::getStageVersion(QString stage)

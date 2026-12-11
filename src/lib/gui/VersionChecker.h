@@ -9,6 +9,7 @@
 #include <QByteArray>
 #include <QObject>
 #include <QString>
+#include <QUrl>
 
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -23,9 +24,27 @@ public Q_SLOTS:
   void replyFinished(QNetworkReply *reply);
 Q_SIGNALS:
   void updateFound(const QString &version);
+  /**
+   * \brief Emitted with updateFound when the release has an installer for
+   * this platform (Windows x64 msi, macOS arm64 dmg).
+   */
+  void updateAssetFound(const QString &version, const QUrl &url, qint64 size);
 
 private:
   static QString parseVersionResponse(const QByteArray &body);
+
+public:
+  struct Asset
+  {
+    QUrl url;
+    qint64 size = 0;
+  };
+  /// Picks the installer for this platform from a GitHub release JSON body.
+  static Asset parseAsset(const QByteArray &body, const QString &assetSuffix);
+  /// File name ending of the installer for this platform, empty if none.
+  static QString platformAssetSuffix();
+
+private:
   static int compareVersions(const QString &left, const QString &right);
 
   /**
