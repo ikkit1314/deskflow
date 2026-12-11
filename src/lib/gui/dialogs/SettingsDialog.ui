@@ -86,6 +86,13 @@
         </widget>
        </item>
        <item>
+        <widget class="QCheckBox" name="cbAutoInstallUpdate">
+         <property name="text">
+          <string>Download and install updates automatically</string>
+         </property>
+        </widget>
+       </item>
+       <item>
         <widget class="QCheckBox" name="cbPreventSleep">
          <property name="text">
           <string>Prevent this computer from going to sleep</string>

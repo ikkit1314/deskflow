@@ -174,7 +174,16 @@ void StatusBar::setBtnFingerprintVisible(bool visible)
 void StatusBar::updateFound(const QString &version)
 {
   m_btnUpdate->setVisible(true);
-  m_btnUpdate->setToolTip(tr("A new version v%1 is available").arg(version));
+  m_btnUpdate->setToolTip(tr("A new version v%1 is available, click to install it").arg(version));
+}
+
+void StatusBar::setUpdateStatus(const QString &status, const QString &toolTip)
+{
+  m_updateStatus = status;
+  m_btnUpdate->setVisible(true);
+  if (!toolTip.isEmpty())
+    m_btnUpdate->setToolTip(toolTip);
+  updateText();
 }
 
 void StatusBar::changeEvent(QEvent *e)
@@ -187,7 +196,7 @@ void StatusBar::changeEvent(QEvent *e)
 void StatusBar::updateText()
 {
   m_btnFingerprint->setToolTip(tr("View local fingerprint"));
-  m_btnUpdate->setText(tr("Update available"));
+  m_btnUpdate->setText(m_updateStatus.isEmpty() ? tr("Update available") : m_updateStatus);
   setSecurityLevel(m_securityLevel);
 }
 

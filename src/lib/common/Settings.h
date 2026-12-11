@@ -76,6 +76,7 @@ public:
     inline static const auto AutoStartCore = QStringLiteral("gui/startCoreWithGui");
     inline static const auto AutoUpdateCheck = QStringLiteral("gui/enableUpdateCheck");
     inline static const auto UpdateCheckUrl = QStringLiteral("gui/updateCheckUrl");
+    inline static const auto AutoUpdateInstall = QStringLiteral("gui/autoInstallUpdates");
     inline static const auto CloseReminder = QStringLiteral("gui/closeReminder");
     inline static const auto CloseToTray = QStringLiteral("gui/closeToTray");
     inline static const auto LogExpanded = QStringLiteral("gui/logExpanded");
@@ -307,6 +308,7 @@ private:
     , Gui::AutoStartCore
     , Gui::AutoUpdateCheck
     , Gui::UpdateCheckUrl
+    , Gui::AutoUpdateInstall
     , Gui::CloseReminder
     , Gui::CloseToTray
     , Gui::LogExpanded
@@ -371,6 +373,8 @@ private:
   // When checking the default values this list contains the ones that default to true.
   inline static const QStringList m_defaultTrueValues = {
       Core::UseHooks
+    , Gui::AutoUpdateCheck
+    , Gui::AutoUpdateInstall
     , Gui::CloseToTray
     , Gui::CloseReminder
     , Gui::LogExpanded

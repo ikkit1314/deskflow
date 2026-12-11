@@ -304,8 +304,17 @@ void MainWindow::connectSlots()
   connect(m_logDock->toggleViewAction(), &QAction::toggled, this, &MainWindow::toggleLogVisible);
 
   connect(m_statusBar, &StatusBar::requestShowMyFingerprints, this, &MainWindow::showMyFingerprint);
-  connect(m_statusBar, &StatusBar::requestUpdateVersion, this, &MainWindow::openGetNewVersionUrl);
+  connect(m_statusBar, &StatusBar::requestUpdateVersion, this, &MainWindow::installUpdate);
   connect(&m_versionChecker, &VersionChecker::updateFound, m_statusBar, &StatusBar::updateFound);
+  connect(&m_versionChecker, &VersionChecker::updateAssetFound, this, &MainWindow::updateAssetFound);
+  connect(&m_updater, &Updater::statusChanged, this, [this](const QString &status) {
+    m_statusBar->setUpdateStatus(status);
+  });
+  connect(&m_updater, &Updater::failed, this, [this](const QString &reason) {
+    m_failedUpdateVersion = m_versionToInstall;
+    m_statusBar->setUpdateStatus(tr("Update failed"), tr("Update failed: %1. Click to try again.").arg(reason));
+  });
+  connect(&m_updater, &Updater::readyToQuit, this, &MainWindow::quitForUpdate);
 
   connect(m_guiDupeChecker, &QLocalServer::newConnection, this, &MainWindow::showAndActivate);
 
@@ -467,6 +476,48 @@ void MainWindow::openAboutDialog()
 void MainWindow::openGetNewVersionUrl() const
 {
   QDesktopServices::openUrl(QUrl(kUrlDownload));
+}
+
+void MainWindow::installUpdate()
+{
+  if (m_updater.isBusy())
+    return;
+  if (!m_updater.hasAvailable() || !Updater::canSelfInstall()) {
+    openGetNewVersionUrl();
+    return;
+  }
+  m_updater.downloadAndInstall();
+}
+
+void MainWindow::updateAssetFound(const QString &version, const QUrl &url, qint64 size)
+{
+  m_updater.setAvailable(version, url, size);
+  m_versionToInstall = version;
+
+  if (!Settings::value(Settings::Gui::AutoUpdateInstall).toBool()) {
+    qDebug() << "automatic update install disabled";
+    return;
+  }
+  if (version == m_failedUpdateVersion) {
+    // Don't keep asking (UAC) for a version that was cancelled or failed; the
+    // update button still lets someone retry by hand.
+    qDebug().noquote() << "not retrying update to" << version << "automatically";
+    return;
+  }
+  if (!Updater::canInstallUnattended()) {
+    qInfo() << "update needs to be installed by hand, click the update button";
+    return;
+  }
+  qInfo().noquote() << "installing update" << version << "automatically";
+  m_updater.downloadAndInstall();
+}
+
+void MainWindow::quitForUpdate()
+{
+  // Save whether the core is running so the new version starts it again.
+  Settings::setValue(Settings::Gui::AutoStartCore, m_coreProcess.isStarted());
+  Settings::save(false);
+  close();
 }
 
 void MainWindow::openSettings()
@@ -653,6 +704,17 @@ void MainWindow::open()
     m_versionChecker.checkLatest();
   } else {
     qDebug() << "skipping check for new version, disabled";
+  }
+
+  // Deskflow usually runs for weeks, so check again a few times a day.
+  if (m_updateCheckTimer == nullptr) {
+    m_updateCheckTimer = new QTimer(this);
+    m_updateCheckTimer->setInterval(std::chrono::hours(6));
+    connect(m_updateCheckTimer, &QTimer::timeout, this, [this] {
+      if (Settings::value(Settings::Gui::AutoUpdateCheck).toBool() && !m_updater.isBusy())
+        m_versionChecker.checkLatest();
+    });
+    m_updateCheckTimer->start();
   }
 
   if (Settings::value(Settings::Gui::AutoStartCore).toBool()) {
