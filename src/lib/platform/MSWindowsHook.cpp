@@ -208,8 +208,8 @@ static bool releasePhysicalKey(DWORD vkCode)
 
 static void dropStaleModifiers()
 {
-  static const DWORD s_modifierKeys[] = {VK_LSHIFT,   VK_RSHIFT, VK_LCONTROL, VK_RCONTROL,
-                                         VK_LMENU,    VK_RMENU,  VK_LWIN,     VK_RWIN};
+  static const DWORD s_modifierKeys[] = {VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL,
+                                         VK_LMENU,  VK_RMENU,  VK_LWIN,     VK_RWIN};
   // give windows time to catch up with an event our hook just saw
   static const DWORD s_settleMs = 500;
 

@@ -23,7 +23,7 @@ QString appPath()
   return QCoreApplication::applicationFilePath();
 }
 
-#if defined(Q_OS_MAC)
+#if defined(Q_OS_MACOS)
 
 QString entryPath()
 {

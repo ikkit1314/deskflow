@@ -531,6 +531,14 @@ Do you want to connect to the server?
         <translation>現在のTLS鍵長が許容される長さより小さいため、新しい2048ビット長の鍵を生成します。</translation>
     </message>
     <message>
+        <source>Update failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Update failed: %1. Click to try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>invalid certificate, generating a new one</source>
         <translation>無効な証明書、新しい証明書を生成しています</translation>
     </message>
@@ -611,10 +619,90 @@ Do you want to connect to the server?
         <translation>以下のIPアドレスのいずれか:&lt;br/&gt;%1</translation>
     </message>
     <message>
+        <source>Unlock IP?</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer&apos;s IP is locked to %1.
+
+Clients now find this server by themselves on any network, so the lock is no longer needed. Keeping it can stop the internet working when this PC joins another Wi-Fi.
+
+Go back to getting an IP address automatically? Windows will ask for admin permission once.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>IP locked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer will now always use %1.
+
+On each client, enter %1 as the server address once.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>IP unlocked</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer gets its IP address automatically again (DHCP).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 is no longer assigned to this computer.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Windows could not change the network adapter settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock IP failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock IP failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unlock IP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This computer always uses %1. Click to go back to getting an IP automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Lock IP</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep %1 as this computer&apos;s IP so clients never need a new address.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Make %1 this computer&apos;s permanent IP address?
+
+The current gateway and DNS are kept, so the internet keeps working. Windows will ask for admin permission once.
+
+Tip: if your router can reserve IPs, reserving %1 for this PC as well stops the router from ever giving it to another device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Go back to getting an IP address automatically?
+
+The IP may change again and clients would then need the new address. Windows will ask for admin permission once.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>
 A bound IP is now invalid, you may need to restart the server.</source>
         <translation>
 割り当て済みのIPアドレスが無効になりました。サーバーを再起動する必要があるかもしれません。</translation>
+    </message>
+    <message>
+        <source>Server IP, name, or auto (find it on the network)</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>&amp;File</source>
@@ -1301,6 +1389,14 @@ Enabling this setting will disable the server config GUI.</source>
         <source>Remove all settings</source>
         <translation>すべての設定を消去する</translation>
     </message>
+    <message>
+        <source>Download and install updates automatically</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start Deskflow when I log in (reconnects automatically)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SettingsDialogButtonBox</name>
@@ -1373,8 +1469,12 @@ Enabling this setting will disable the server config GUI.</source>
  %1</translation>
     </message>
     <message>
+        <source>A new version v%1 is available, click to install it</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>A new version v%1 is available</source>
-        <translation>新しいバージョン(v%1)が利用できます</translation>
+        <translation type="vanished">新しいバージョン(v%1)が利用できます</translation>
     </message>
     <message>
         <source>View local fingerprint</source>
@@ -1399,6 +1499,65 @@ Enabling this setting will disable the server config GUI.</source>
     <message>
         <source>Encryption Disabled</source>
         <translation>暗号化無効</translation>
+    </message>
+</context>
+<context>
+    <name>Updater</name>
+    <message>
+        <source>no installer found for this computer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>this copy of %1 can&apos;t update itself</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>can&apos;t create %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>can&apos;t write %1: %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading v%1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading v%1... %2%</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>download failed: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>download incomplete (%1 of %2 bytes)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Waiting for permission to install v%1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>update cancelled</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>could not start the installer</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Installing v%1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>can&apos;t write %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>automatic install is not supported on this platform</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>

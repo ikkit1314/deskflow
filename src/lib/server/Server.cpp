@@ -265,6 +265,23 @@ void Server::adoptClient(BaseClientProxy *client)
     return;
   }
 
+  // a client that lost its connection (sleep, Wi-Fi drop, cable) often
+  // reconnects before we notice the old connection is dead.  a live client
+  // answers keep alives every few seconds, so if the existing connection has
+  // gone quiet, it's the same computer coming back: drop the dead connection
+  // instead of refusing the new one.  a second computer using the same name
+  // keeps its connection busy, so it's still refused below.
+  if (const auto existing = m_clients.find(getName(client)); existing != m_clients.end()) {
+    BaseClientProxy *old = existing->second;
+    if (old != m_primaryClient && old->looksDead()) {
+      LOG_INFO(
+          "client \"%s\" reconnected, dropping old connection (silent for %.1f seconds)", getName(client).c_str(),
+          old->secondsSinceLastMessage()
+      );
+      closeClient(old, kMsgCClose);
+    }
+  }
+
   // add client to client list
   if (!addClient(client)) {
     // can only have one computer with a given name at any given time

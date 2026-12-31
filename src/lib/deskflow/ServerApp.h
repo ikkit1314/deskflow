@@ -42,7 +42,7 @@ class ServerArgs;
 namespace discovery {
 class Responder;
 }
-}
+} // namespace deskflow
 
 class ServerApp : public App
 {
