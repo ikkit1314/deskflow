@@ -43,6 +43,8 @@ public:
     inline static const auto XScrollScale = QStringLiteral("client/xScrollScale");
     inline static const auto LanguageSync = QStringLiteral("client/languageSync");
     inline static const auto RemoteHost = QStringLiteral("client/remoteHost");
+    // Fork: discovery ID of the server this client last connected to
+    inline static const auto ServerId = QStringLiteral("client/serverId");
     inline static const auto XdpClipboardRetried = QStringLiteral("client/xdpClipboardRetried");
     inline static const auto XdpRestoreToken = QStringLiteral("client/xdpRestoreToken");
   };
@@ -86,6 +88,8 @@ public:
     inline static const auto ShownServerFirstStartMessage = QStringLiteral("gui/shownServerFirstStartMessage");
     inline static const auto ShowVersionInTitle = QStringLiteral("gui/showVersionInTitle");
     inline static const auto IgnoreMissingKeyboardLayouts = QStringLiteral("gui/ignoreMissingKeyboardLayouts");
+    // Fork: the user was asked once to undo a "Lock IP" from an older fork build
+    inline static const auto AskedUnlockIp = QStringLiteral("gui/askedUnlockIp");
   };
   struct Log
   {
@@ -280,6 +284,7 @@ private:
     , Client::InvertXScroll
     , Client::LanguageSync
     , Client::RemoteHost
+    , Client::ServerId
     , Client::YScrollScale
     , Client::XScrollScale
     , Core::CoreMode
@@ -317,6 +322,7 @@ private:
     , Gui::ShownServerFirstStartMessage
     , Gui::ShowVersionInTitle
     , Gui::IgnoreMissingKeyboardLayouts
+    , Gui::AskedUnlockIp
     , Security::Certificate
     , Security::CheckPeers
     , Security::KeySize

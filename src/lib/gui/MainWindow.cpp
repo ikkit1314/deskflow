@@ -85,6 +85,7 @@ MainWindow::MainWindow()
 {
   ui->setupUi(this);
   setupLockIpButton();
+  ui->lineHostname->setPlaceholderText(tr("Server IP, name, or auto (find it on the network)"));
 
   setWindowIcon(QIcon::fromTheme(kRevFqdnName));
 
@@ -1379,6 +1380,22 @@ void MainWindow::setupLockIpButton()
     m_ipIsStatic = isStatic;
     m_ipStateKnown = true;
     updateLockIpButton();
+
+    // Lock IP from older fork builds breaks the network on other Wi-Fi.
+    // Clients now find the server by itself, so offer to undo it once.
+    if (isStatic && !Settings::value(Settings::Gui::AskedUnlockIp).toBool()) {
+      Settings::setValue(Settings::Gui::AskedUnlockIp, true);
+      const auto answer = QMessageBox::question(
+          this, tr("Unlock IP?"),
+          tr("This computer's IP is locked to %1.\n\n"
+             "Clients now find this server by themselves on any network, so the lock is no longer needed. "
+             "Keeping it can stop the internet working when this PC joins another Wi-Fi.\n\n"
+             "Go back to getting an IP address automatically? Windows will ask for admin permission once.")
+              .arg(ip)
+      );
+      if (answer == QMessageBox::Yes)
+        m_staticIpLock->apply(ip, false);
+    }
   });
 
   connect(
@@ -1423,7 +1440,8 @@ void MainWindow::updateLockIpButton()
 
   const bool isServer = m_coreProcess.mode() == Settings::CoreMode::Server;
   const bool haveIp = !m_currentIpAddress.isEmpty() && ui->lblIpAddresses->isVisible();
-  m_btnLockIp->setVisible(isServer && haveIp && m_ipStateKnown && m_ipStateFor == m_currentIpAddress);
+  // Locking is no longer offered (it breaks other Wi-Fi networks); only undoing an old lock is.
+  m_btnLockIp->setVisible(isServer && haveIp && m_ipStateKnown && m_ipIsStatic && m_ipStateFor == m_currentIpAddress);
   m_btnLockIp->setEnabled(!m_staticIpLock->isBusy());
 
   if (m_ipIsStatic) {
