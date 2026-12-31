@@ -76,6 +76,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ProtocolUtil.cpp
   ProtocolUtil.h
   ServerApp.cpp
+  ServerDiscovery.cpp
+  ServerDiscovery.h
   ServerApp.h
   StreamChunker.cpp
   StreamChunker.h

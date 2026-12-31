@@ -18,6 +18,7 @@
 #include "deskflow/Computer.h"
 #include "deskflow/DisplayException.h"
 #include "deskflow/ProtocolTypes.h"
+#include "deskflow/ServerDiscovery.h"
 #include "deskflow/ipc/CoreIpc.h"
 #include "net/SocketException.h"
 #include "net/SocketMultiplexer.h"
@@ -54,6 +55,8 @@ using namespace deskflow::server;
 //
 // ServerApp
 //
+
+ServerApp::~ServerApp() = default;
 
 ServerApp::ServerApp(IEventQueue *events, const QString &processName) : App(events, processName)
 {
@@ -198,6 +201,7 @@ void ServerApp::stopServer()
 {
   using enum ServerState;
   if (m_serverState == Started) {
+    m_discoveryResponder.reset();
     closeServer(m_server);
     closeClientListener(m_listener);
     m_server = nullptr;
@@ -209,6 +213,17 @@ void ServerApp::stopServer()
   }
   assert(m_server == nullptr);
   assert(m_listener == nullptr);
+}
+
+void ServerApp::startDiscoveryResponder()
+{
+  try {
+    m_discoveryResponder = std::make_unique<deskflow::discovery::Responder>(
+        m_config->getDeskflowAddress().getPort(), QString::fromStdString(m_name)
+    );
+  } catch (const std::exception &e) {
+    LOG_WARN("discovery: could not start: %s", e.what());
+  }
 }
 
 void ServerApp::closePrimaryClient(PrimaryClient *primaryClient)
@@ -374,6 +389,7 @@ bool ServerApp::startServer()
     m_server->setListener(listener);
     m_listener = listener;
     LOG_DEBUG("started server, waiting for clients");
+    startDiscoveryResponder();
     ipcSendConnectionState(deskflow::core::ConnectionState::Listening);
     m_serverState = Started;
     return true;

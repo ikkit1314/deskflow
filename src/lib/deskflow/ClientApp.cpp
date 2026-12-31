@@ -7,7 +7,9 @@
  */
 
 #include "deskflow/ClientApp.h"
+#include "deskflow/ServerDiscovery.h"
 
+#include "arch/Arch.h"
 #include "base/Event.h"
 #include "base/IEventQueue.h"
 #include "base/Log.h"
@@ -60,6 +62,10 @@ void ClientApp::parseArgs()
       if (trimmedAddr.isEmpty()) {
         continue;
       }
+      if (deskflow::discovery::isAutoAddress(trimmedAddr)) {
+        m_autoAddress = true;
+        continue;
+      }
 
       try {
         NetworkAddress netAddr(trimmedAddr.toStdString(), port);
@@ -82,7 +88,7 @@ void ClientApp::parseArgs()
       }
     }
 
-    if (m_serverAddresses.isEmpty()) {
+    if (m_serverAddresses.isEmpty() && !m_autoAddress) {
       LOG_CRIT("%s: no valid server addresses specified" BYE, qPrintable(processName()), qPrintable(processName()));
       bye(s_exitFailed);
     }
@@ -171,6 +177,7 @@ void ClientApp::handleClientConnected()
 {
   LOG_DEBUG("connected to server");
   ipcSendConnectionState(deskflow::core::ConnectionState::Connected);
+  rememberServerId();
   // Reset server index on successful connection
   m_currentServerIndex = 0;
   m_lastServerAddressIndex = 0;
@@ -192,7 +199,9 @@ void ClientApp::handleClientFailed(const Event &e)
     tryNextServer();
 
     if (m_currentServerIndex == 0) {
-      // We've cycled through all servers, treat as refused
+      // We've cycled through all servers, treat as refused.
+      // Before the next attempt, look for the server on the local network.
+      m_discoverNext = true;
       handleClientRefused(e);
     } else {
       std::unique_ptr<Client::FailInfo> info(static_cast<Client::FailInfo *>(e.getData()));
@@ -272,6 +281,17 @@ void ClientApp::closeClient(Client *client)
 
 bool ClientApp::startClient()
 {
+  if (m_serverAddresses.isEmpty() || m_discoverNext) {
+    m_discoverNext = false;
+    discoverServer();
+  }
+  if (m_serverAddresses.isEmpty()) {
+    LOG_INFO("searching for the server on the local network");
+    ipcSendConnectionState(deskflow::core::ConnectionState::Connecting);
+    scheduleClientRestart(retryTime());
+    return true;
+  }
+
   deskflow::Computer *clientComputer = nullptr;
   try {
     if (m_clientComputer == nullptr) {
@@ -363,6 +383,54 @@ NetworkAddress &ClientApp::getCurrentServerAddress()
     throw std::runtime_error("No server addresses configured");
   }
   return m_serverAddresses[m_currentServerIndex];
+}
+
+bool ClientApp::discoverServer()
+{
+  const int port = Settings::value(Settings::Core::Port).toInt();
+  const auto wantedId = Settings::value(Settings::Client::ServerId).toString();
+  const auto found = deskflow::discovery::discover(port, wantedId, 1500);
+  if (!found) {
+    LOG_DEBUG("discovery: no server answered");
+    return false;
+  }
+
+  const auto host = found->address.toString();
+  NetworkAddress address(host.toStdString(), found->port);
+  try {
+    address.resolve();
+  } catch (const SocketAddressException &e) {
+    LOG_WARN("discovery: could not use %s: %s", qPrintable(host), e.what());
+    return false;
+  }
+
+  if (m_discoveredIndex >= 0 && m_discoveredIndex < m_serverAddresses.size()) {
+    m_serverAddresses[m_discoveredIndex] = address;
+  } else {
+    m_serverAddresses.append(address);
+    m_discoveredIndex = m_serverAddresses.size() - 1;
+  }
+  m_currentServerIndex = static_cast<size_t>(m_discoveredIndex);
+  m_lastServerAddressIndex = 0;
+  LOG_INFO("connecting to discovered server %s at %s", qPrintable(found->name), qPrintable(host));
+  return true;
+}
+
+void ClientApp::rememberServerId()
+{
+  if (m_client == nullptr || m_client->getServerAddress().getAddress() == nullptr)
+    return;
+
+  const auto &serverAddress = m_client->getServerAddress();
+  const QHostAddress host(QString::fromStdString(ARCH->addrToString(serverAddress.getAddress())));
+  const auto found = deskflow::discovery::query(host, serverAddress.getPort(), 500);
+  if (!found)
+    return;
+
+  if (Settings::value(Settings::Client::ServerId).toString() != found->id) {
+    LOG_INFO("discovery: remembering server %s (id %s)", qPrintable(found->name), qPrintable(found->id));
+    Settings::setValue(Settings::Client::ServerId, found->id);
+  }
 }
 
 void ClientApp::tryNextServer()

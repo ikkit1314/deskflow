@@ -88,6 +88,8 @@ private:
   ISocketFactory *getSocketFactory() const;
   NetworkAddress &getCurrentServerAddress();
   void tryNextServer();
+  bool discoverServer();
+  void rememberServerId();
 
   bool m_suspended = false;
   Client *m_client = nullptr;
@@ -96,4 +98,9 @@ private:
   size_t m_currentServerIndex = 0;
   size_t m_lastServerAddressIndex = 0;
   uint m_retryCount = 0;
+
+  // Fork: LAN discovery
+  bool m_autoAddress = false;
+  bool m_discoverNext = false;
+  qsizetype m_discoveredIndex = -1;
 };
