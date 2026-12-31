@@ -37,6 +37,7 @@ static WPARAM g_deadRelease = 0;
 static LPARAM g_deadLParam = 0;
 static BYTE g_deadKeyState[256] = {0};
 static BYTE g_keyState[256] = {0};
+static DWORD g_keyStateTime[256] = {0};
 static bool g_keyStateValid = false;
 static std::mutex g_keyStateMutex;
 static DWORD g_hookThread = 0;
@@ -164,6 +165,71 @@ bool MSWindowsHook::getPhysicalKeyState(BYTE keys[256])
   return g_keyStateValid;
 }
 
+void MSWindowsHook::resetKeyState()
+{
+  // keys released on another desktop (lock screen, UAC, ctrl+alt+del) never
+  // reach our hook, so forget everything we think is down.
+  std::lock_guard<std::mutex> lock(g_keyStateMutex);
+  std::memset(g_keyState, 0, sizeof(g_keyState));
+}
+
+static void updateGenericModifiers()
+{
+  g_keyState[VK_SHIFT] = g_keyState[VK_LSHIFT] | g_keyState[VK_RSHIFT];
+  g_keyState[VK_CONTROL] = g_keyState[VK_LCONTROL] | g_keyState[VK_RCONTROL];
+  g_keyState[VK_MENU] = g_keyState[VK_LMENU] | g_keyState[VK_RMENU];
+}
+
+//
+// mark a key as released in our key state without reporting it. returns
+// true if we thought the key was down.
+//
+
+static bool releasePhysicalKey(DWORD vkCode)
+{
+  if (vkCode >= 256) {
+    return false;
+  }
+  std::lock_guard<std::mutex> lock(g_keyStateMutex);
+  bool const wasDown = (g_keyState[vkCode] & 0x80) != 0;
+  g_keyState[vkCode] = 0;
+  g_keyStateTime[vkCode] = GetTickCount();
+  updateGenericModifiers();
+  return wasDown;
+}
+
+//
+// while the cursor is on this computer every key reaches windows, so the
+// system's idea of the modifiers is right. drop any modifier we still think
+// is down but windows says is up: its release was lost (e.g. a remote desktop
+// client injected it, or the hook was busy) and it would otherwise stay
+// stuck on the client for every keystroke until deskflow restarts.
+//
+
+static void dropStaleModifiers()
+{
+  static const DWORD s_modifierKeys[] = {VK_LSHIFT,   VK_RSHIFT, VK_LCONTROL, VK_RCONTROL,
+                                         VK_LMENU,    VK_RMENU,  VK_LWIN,     VK_RWIN};
+  // give windows time to catch up with an event our hook just saw
+  static const DWORD s_settleMs = 500;
+
+  std::lock_guard<std::mutex> lock(g_keyStateMutex);
+  if (!g_keyStateValid) {
+    return;
+  }
+  DWORD const now = GetTickCount();
+  bool changed = false;
+  for (DWORD vk : s_modifierKeys) {
+    if ((g_keyState[vk] & 0x80) != 0 && now - g_keyStateTime[vk] > s_settleMs && GetAsyncKeyState(vk) >= 0) {
+      g_keyState[vk] = 0;
+      changed = true;
+    }
+  }
+  if (changed) {
+    updateGenericModifiers();
+  }
+}
+
 static void keyboardGetState(BYTE keys[256], DWORD vkCode, bool kf_up)
 {
   // we have to use GetAsyncKeyState() rather than GetKeyState() because
@@ -178,6 +244,7 @@ static void keyboardGetState(BYTE keys[256], DWORD vkCode, bool kf_up)
 
   // Keep track of key state on our own in case GetAsyncKeyState() fails
   g_keyState[vkCode] = kf_up ? 0 : 0x80;
+  g_keyStateTime[vkCode] = GetTickCount();
   g_keyState[VK_SHIFT] = g_keyState[VK_LSHIFT] | g_keyState[VK_RSHIFT];
 
   SHORT key;
@@ -494,14 +561,23 @@ static LRESULT CALLBACK keyboardLLHook(int code, WPARAM wParam, LPARAM lParam)
     bool const isFakeInputMarker =
         info->vkCode == DESKFLOW_HOOK_FAKE_INPUT_VIRTUAL_KEY && info->scanCode == DESKFLOW_HOOK_FAKE_INPUT_SCANCODE;
     if (g_ignoreInjectedInput && injected && !g_fakeServerInput && !isFakeInputMarker) {
-      // while relaying, eat injected keys without switching back: programs like
-      // a full-screen remote desktop client inject their own modifier keys
-      // (e.g. ctrl) when the real key is pressed, which would pull the cursor
-      // off the client. a remote click or scroll still brings it back.
-      if (g_mode == kHOOK_RELAY_EVENTS) {
+      // an injected release still means the key is up. if we thought it was
+      // down (the press was real or reached us earlier), the release has to
+      // be relayed too, or the client keeps the modifier held.
+      bool const isUp = (info->flags & LLKHF_UP) != 0;
+      bool const wasDown = isUp && releasePhysicalKey(info->vkCode);
+
+      // while relaying, eat other injected keys without switching back:
+      // programs like a full-screen remote desktop client inject their own
+      // modifier keys (e.g. ctrl) when the real key is pressed, which would
+      // pull the cursor off the client. a remote click or scroll still brings
+      // it back.
+      if (g_mode != kHOOK_RELAY_EVENTS) {
+        return CallNextHookEx(g_keyboardLL, code, wParam, lParam);
+      }
+      if (!wasDown) {
         return 1;
       }
-      return CallNextHookEx(g_keyboardLL, code, wParam, lParam);
     }
 
     WPARAM wParam = info->vkCode;
@@ -626,6 +702,12 @@ static bool mouseHookHandler(WPARAM wParam, int32_t x, int32_t y, int32_t data)
       }
       if (!inside && (g_zoneSides & static_cast<int>(BottomMask)) != 0) {
         inside = (y >= g_yComputer + g_hComputer - g_zoneSize);
+      }
+
+      // about to leave for a client: make sure no lost key release travels
+      // with us as a stuck modifier
+      if (inside && !bogus) {
+        dropStaleModifiers();
       }
 
       // relay the event

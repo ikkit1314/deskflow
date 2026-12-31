@@ -75,6 +75,9 @@ public:
   //! Copy the hook's physical key state; false until it has observed an event.
   static bool getPhysicalKeyState(BYTE keys[256]);
 
+  //! Forget which keys the hook thinks are down (e.g. after a desktop switch).
+  static void resetKeyState();
+
   static EHookResult install();
 
   static int uninstall();
