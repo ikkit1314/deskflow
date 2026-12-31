@@ -287,15 +287,16 @@ bool Updater::launchInstaller(const QString &packagePath)
       }
 
       // Not elevated, so Deskflow comes back as the normal user.
-      const auto script =
-          QStringLiteral("while (Get-Process -Id %1 -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }\n"
-                         "Start-Sleep -Seconds 2\n"
-                         "Remove-Item -LiteralPath %2 -ErrorAction SilentlyContinue\n"
-                         "if (-not (Get-Process -Name deskflow -ErrorAction SilentlyContinue)) {\n"
-                         "  Start-Process -FilePath %3\n"
-                         "}\n")
-              .arg(pid)
-              .arg(psQuote(QDir::toNativeSeparators(packagePath)), psQuote(appPath));
+      const auto script = QStringLiteral(
+                              "while (Get-Process -Id %1 -ErrorAction SilentlyContinue) { Start-Sleep -Seconds 1 }\n"
+                              "Start-Sleep -Seconds 2\n"
+                              "Remove-Item -LiteralPath %2 -ErrorAction SilentlyContinue\n"
+                              "if (-not (Get-Process -Name deskflow -ErrorAction SilentlyContinue)) {\n"
+                              "  Start-Process -FilePath %3\n"
+                              "}\n"
+      )
+                              .arg(pid)
+                              .arg(psQuote(QDir::toNativeSeparators(packagePath)), psQuote(appPath));
       const QStringList args = {QStringLiteral("-NoProfile"),       QStringLiteral("-NonInteractive"),
                                 QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
                                 QStringLiteral("-WindowStyle"),     QStringLiteral("Hidden"),

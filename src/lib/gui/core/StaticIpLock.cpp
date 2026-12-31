@@ -82,8 +82,10 @@ if ($a) { (Get-NetIPInterface -InterfaceIndex $a.InterfaceIndex -AddressFamily I
 #ifdef Q_OS_WIN
 StaticIpLock::Result runElevated(const QString &script)
 {
-  const auto params = QStringLiteral("-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
-                                     "-EncodedCommand %1")
+  const auto params = QStringLiteral(
+                          "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden "
+                          "-EncodedCommand %1"
+  )
                           .arg(encodePowerShell(script));
   const auto paramsW = params.toStdWString();
 
