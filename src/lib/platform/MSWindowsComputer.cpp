@@ -20,6 +20,7 @@
 #include "deskflow/App.h"
 #include "deskflow/ClientApp.h"
 #include "deskflow/Clipboard.h"
+#include "deskflow/ClipboardFiles.h"
 #include "deskflow/DisplayException.h"
 #include "deskflow/KeyMap.h"
 #include "deskflow/OptionTypes.h"
@@ -435,8 +436,27 @@ void *MSWindowsComputer::getEventTarget() const
 
 bool MSWindowsComputer::getClipboard(ClipboardID, IClipboard *dst) const
 {
-  MSWindowsClipboard src(m_window);
-  Clipboard::copy(dst, &src);
+  // reading the Windows clipboard converts every format and packs copied
+  // files from disk, on the thread that relays input.  the server reads it
+  // for both clipboard ids every time the cursor leaves this computer, so
+  // with a big image or files copied, every switch to a client stalled.
+  // reuse the last read until Windows says the clipboard changed.
+  const DWORD sequence = GetClipboardSequenceNumber();
+  const size_t filesLimit = ClipboardFiles::maximumSizeBytes();
+  if (sequence == 0 || sequence != m_clipboardCacheSequence || filesLimit != m_clipboardCacheFilesLimit) {
+    MSWindowsClipboard src(m_window);
+    if (!Clipboard::copy(&m_clipboardCache, &src)) {
+      // clipboard busy (another app has it open): don't cache a failed read
+      m_clipboardCacheSequence = 0;
+      Clipboard::copy(dst, &src);
+      return true;
+    }
+    m_clipboardCacheSequence = sequence;
+    m_clipboardCacheFilesLimit = filesLimit;
+  } else {
+    LOG_VERBOSE("clipboard unchanged since last read, using cached copy");
+  }
+  Clipboard::copy(dst, &m_clipboardCache);
   return true;
 }
 

@@ -51,6 +51,24 @@ public:
     return false;
   }
 
+  //! Check if the connection has gone quiet for too long
+  /*!
+  A live client answers keep alives every few seconds, so a silence of more
+  than half the time until the heartbeat alarm means the connection is
+  probably dead (e.g. the client slept or lost Wi-Fi) even though the alarm
+  has not fired yet.
+  */
+  virtual bool looksDead() const
+  {
+    return false;
+  }
+
+  //! Get seconds since the last message from the client
+  virtual double secondsSinceLastMessage() const
+  {
+    return 0.0;
+  }
+
   //@}
 
   // IComputer

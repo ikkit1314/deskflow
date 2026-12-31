@@ -143,6 +143,7 @@ void ClientProxy1_0::handleData()
 
   // restart heartbeat timer
   resetHeartbeatTimer();
+  m_lastMessage.reset();
 }
 
 bool ClientProxy1_0::parseHandshakeMessage(const uint8_t *code)

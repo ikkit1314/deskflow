@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "deskflow/Clipboard.h"
 #include "deskflow/PlatformComputer.h"
 #include "platform/MSWindowsHook.h"
 #include "platform/MSWindowsPowerManager.h"
@@ -306,6 +307,11 @@ private:
   HWND m_window = nullptr;
   DWORD m_clipboardSequenceNumber = 0;
   bool m_ownClipboard = false;
+
+  // last clipboard read, reused until Windows reports a change (see getClipboard)
+  mutable Clipboard m_clipboardCache;
+  mutable DWORD m_clipboardCacheSequence = 0;
+  mutable size_t m_clipboardCacheFilesLimit = 0;
 
   // one desk per desktop and a cond var to communicate with it
   MSWindowsDesks *m_desks = nullptr;

@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "base/Stopwatch.h"
 #include "deskflow/Clipboard.h"
 #include "deskflow/ProtocolTypes.h"
 #include "server/ClientProxy.h"
@@ -55,6 +56,16 @@ public:
   std::string getSecureInputApp() const override;
   void secureInputNotification(const std::string &app) const override;
 
+  // BaseClientProxy overrides
+  double secondsSinceLastMessage() const override
+  {
+    return m_lastMessage.getTime();
+  }
+  bool looksDead() const override
+  {
+    return m_heartbeatAlarm > 0.0 && m_lastMessage.getTime() > m_heartbeatAlarm / 2.0;
+  }
+
 protected:
   virtual bool parseHandshakeMessage(const uint8_t *code);
   virtual bool parseMessage(const uint8_t *code);
@@ -97,6 +108,7 @@ private:
 
   ClientInfo m_info;
   double m_heartbeatAlarm;
+  Stopwatch m_lastMessage;
   EventQueueTimer *m_heartbeatTimer = nullptr;
   MessageParser m_parser = &ClientProxy1_0::parseHandshakeMessage;
   IEventQueue *m_events;
