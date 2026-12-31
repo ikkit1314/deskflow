@@ -39,7 +39,7 @@ class ISocketFactory;
 namespace deskflow {
 class ServerArgs;
 
-namespace deskflow::discovery {
+namespace discovery {
 class Responder;
 }
 }
