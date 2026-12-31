@@ -878,8 +878,13 @@ void MSWindowsDesks::checkDesk()
       sendMessage(DESKFLOW_MSG_LEAVE, (WPARAM)m_keyLayout, 0);
     }
 
-    // update keys if necessary
+    // update keys if necessary.  releases that happened on the other desk
+    // (lock screen, UAC, ctrl+alt+del) never reached our hook, so start
+    // from nothing held instead of keeping a stuck modifier.
     if (syncKeys) {
+      if (m_isPrimary) {
+        MSWindowsHook::resetKeyState();
+      }
       updateKeys();
     }
   } else if (name != m_activeDeskName) {
