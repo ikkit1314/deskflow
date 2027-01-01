@@ -129,6 +129,7 @@ jobs:
           name: package-${{ matrix.target.name }}
           path: ${{ github.workspace }}/build/deskflow[-_]*.*
           if-no-files-found: error
+          retention-days: 1
 
   release:
     needs: [version, build]
