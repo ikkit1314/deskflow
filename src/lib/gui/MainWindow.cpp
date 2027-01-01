@@ -52,6 +52,7 @@
 #include <QScrollBar>
 
 #include <memory>
+#include <utility>
 
 #if defined(Q_OS_MACOS)
 #include <ApplicationServices/ApplicationServices.h>
@@ -81,6 +82,7 @@ MainWindow::MainWindow()
       m_actionRestartCore{new QAction(this)},
       m_actionStopCore{new QAction(this)},
       m_actionShowHelp{new QAction(this)},
+      m_actionCheckUpdates{new QAction(this)},
       m_networkMonitor{new NetworkMonitor(this)}
 {
   ui->setupUi(this);
@@ -125,6 +127,8 @@ MainWindow::MainWindow()
 
   m_actionShowHelp->setIcon(QIcon::fromTheme(QStringLiteral("question")));
   m_actionShowHelp->setMenuRole(QAction::NoRole);
+  m_actionCheckUpdates->setIcon(QIcon::fromTheme(QStringLiteral("software-updates-release")));
+  m_actionCheckUpdates->setMenuRole(QAction::ApplicationSpecificRole);
   m_actionShowHelp->setShortcut(QKeySequence::HelpContents);
 
   // Setup the Instance Checking
@@ -271,6 +275,7 @@ void MainWindow::connectSlots()
   connect(m_actionRestartCore, &QAction::triggered, this, &MainWindow::resetCore);
   connect(m_actionStopCore, &QAction::triggered, this, &MainWindow::stopCore);
   connect(m_actionShowHelp, &QAction::triggered, this, &MainWindow::showHelpViewer);
+  connect(m_actionCheckUpdates, &QAction::triggered, this, &MainWindow::checkForUpdatesNow);
 
   // Mac os tray will only show a menu
   if (!deskflow::platform::isMac())
@@ -308,6 +313,24 @@ void MainWindow::connectSlots()
   connect(m_statusBar, &StatusBar::requestUpdateVersion, this, &MainWindow::installUpdate);
   connect(&m_versionChecker, &VersionChecker::updateFound, m_statusBar, &StatusBar::updateFound);
   connect(&m_versionChecker, &VersionChecker::updateAssetFound, this, &MainWindow::updateAssetFound);
+  connect(&m_versionChecker, &VersionChecker::updateFound, this, &MainWindow::manualCheckUpdateFound);
+  connect(&m_versionChecker, &VersionChecker::upToDate, this, [this](const QString &latest) {
+    if (!std::exchange(m_manualUpdateCheck, false))
+      return;
+    const auto text =
+        latest.isEmpty()
+            ? tr("You have the newest version of %1 (v%2).").arg(kAppName, kVersion)
+            : tr("You have the newest version of %1 (v%2).\nNewest release: v%3.").arg(kAppName, kVersion, latest);
+    QMessageBox::information(this, tr("No update available"), text);
+  });
+  connect(&m_versionChecker, &VersionChecker::checkFailed, this, [this](const QString &reason) {
+    if (!std::exchange(m_manualUpdateCheck, false))
+      return;
+    QMessageBox::warning(
+        this, tr("Update check failed"),
+        tr("Could not check for updates: %1\n\nCheck the internet connection and try again.").arg(reason)
+    );
+  });
   connect(&m_updater, &Updater::statusChanged, this, [this](const QString &status) {
     m_statusBar->setUpdateStatus(status);
   });
@@ -488,6 +511,42 @@ void MainWindow::installUpdate()
     return;
   }
   m_updater.downloadAndInstall();
+}
+
+void MainWindow::checkForUpdatesNow()
+{
+  if (m_updater.isBusy()) {
+    QMessageBox::information(this, tr("Update in progress"), tr("An update is already downloading or installing."));
+    return;
+  }
+  // Runs even when the automatic check is turned off in settings.
+  qInfo() << "checking for updates now (requested by user)";
+  m_manualUpdateCheck = true;
+  m_statusBar->showMessage(tr("Checking for updates..."), 5000);
+  m_versionChecker.checkLatest();
+}
+
+void MainWindow::manualCheckUpdateFound(const QString &version)
+{
+  if (!std::exchange(m_manualUpdateCheck, false))
+    return;
+
+  // updateAssetFound comes right after updateFound; let it run first so we
+  // know whether the update is already installing on its own.
+  QTimer::singleShot(0, this, [this, version] {
+    if (m_updater.isBusy())
+      return; // automatic install started, the status bar shows progress
+
+    const auto canInstall = m_updater.hasAvailable() && Updater::canSelfInstall();
+    const auto question = canInstall ? tr("Version v%1 is available (you have v%2).\n\nInstall it now?")
+                                     : tr("Version v%1 is available (you have v%2).\n\nOpen the download page?");
+    const auto answer = QMessageBox::question(
+        this, tr("Update available"), question.arg(version, kVersion), QMessageBox::Yes | QMessageBox::No,
+        QMessageBox::Yes
+    );
+    if (answer == QMessageBox::Yes)
+      installUpdate();
+  });
 }
 
 void MainWindow::updateAssetFound(const QString &version, const QUrl &url, qint64 size)
@@ -739,6 +798,7 @@ void MainWindow::createMenuBar()
 
   m_menuHelp->addAction(m_actionAbout);
   m_menuHelp->addAction(m_actionShowHelp);
+  m_menuHelp->addAction(m_actionCheckUpdates);
 
   auto menuBar = new QMenuBar(this);
   menuBar->addMenu(m_menuFile);
@@ -753,7 +813,8 @@ void MainWindow::setupTrayIcon()
 {
   auto trayMenu = new QMenu(this);
   trayMenu->addActions(
-      {m_actionStartCore, m_actionRestartCore, m_actionStopCore, m_actionMinimize, m_actionRestore, m_actionTrayQuit}
+      {m_actionStartCore, m_actionRestartCore, m_actionStopCore, m_actionMinimize, m_actionRestore,
+       m_actionCheckUpdates, m_actionTrayQuit}
   );
   trayMenu->insertSeparator(m_actionMinimize);
   trayMenu->insertSeparator(m_actionTrayQuit);
@@ -1135,6 +1196,7 @@ void MainWindow::updateText()
   m_actionAbout->setText(tr("About %1...").arg(kAppName));
 
   m_actionShowHelp->setText(tr("View &Help"));
+  m_actionCheckUpdates->setText(tr("Check for &Updates..."));
 
   //: start / restart core shortcut
   m_actionStartCore->setShortcut(QKeySequence(tr("Ctrl+S")));

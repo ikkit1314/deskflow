@@ -101,6 +101,8 @@ private:
   void openAboutDialog();
   void openGetNewVersionUrl() const;
   void installUpdate();
+  void checkForUpdatesNow();
+  void manualCheckUpdateFound(const QString &version);
   void updateAssetFound(const QString &version, const QUrl &url, qint64 size);
   void quitForUpdate();
   void openSettings();
@@ -180,6 +182,7 @@ private:
   QTimer *m_updateCheckTimer = nullptr;
   QString m_failedUpdateVersion;
   QString m_versionToInstall;
+  bool m_manualUpdateCheck = false;
   bool m_secureSocket = false;
   bool m_saveOnExit = true;
   bool m_clientErrorVisible = false;
@@ -215,6 +218,7 @@ private:
   QAction *m_actionRestartCore = nullptr;
   QAction *m_actionStopCore = nullptr;
   QAction *m_actionShowHelp = nullptr;
+  QAction *m_actionCheckUpdates = nullptr;
 
   // Network monitoring
   NetworkMonitor *m_networkMonitor = nullptr;
