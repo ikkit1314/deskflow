@@ -25,7 +25,7 @@ VersionChecker::VersionChecker(QObject *parent) : QObject(parent), m_network{new
   connect(m_network, &QNetworkAccessManager::finished, this, &VersionChecker::replyFinished, Qt::UniqueConnection);
 }
 
-void VersionChecker::checkLatest() const
+void VersionChecker::checkLatest()
 {
   const QString url = Settings::value(Settings::Gui::UpdateCheckUrl).toString();
   qDebug("checking for updates at: %s", qPrintable(url));
@@ -45,12 +45,14 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
   if (httpStatus == 404) {
     // GitHub answers 404 when the repo has no published release yet.
     qDebug("version check: no release published yet");
+    Q_EMIT upToDate(QString());
     return;
   }
   if (reply->error() != QNetworkReply::NoError) {
     qWarning("version check server error: %s", qPrintable(reply->errorString()));
     qWarning("version check server response: %s", qPrintable(QString(reply->readAll())));
     qWarning("error checking for updates, http status: %d", httpStatus);
+    Q_EMIT checkFailed(reply->errorString());
     return;
   }
 
@@ -62,6 +64,7 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
 
   if (newestVersion.isEmpty()) {
     qWarning() << "version check is response is empty";
+    Q_EMIT checkFailed(tr("the release server sent an empty answer"));
     return;
   }
 
@@ -76,6 +79,7 @@ void VersionChecker::replyFinished(QNetworkReply *reply)
     }
   } else {
     qDebug().noquote() << QStringLiteral("current version %1 is upto date").arg(kVersion);
+    Q_EMIT upToDate(newestVersion);
   }
 }
 

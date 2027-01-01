@@ -19,7 +19,7 @@ class VersionChecker : public QObject
   Q_OBJECT
 public:
   explicit VersionChecker(QObject *parent = nullptr);
-  void checkLatest() const;
+  void checkLatest();
 public Q_SLOTS:
   void replyFinished(QNetworkReply *reply);
 Q_SIGNALS:
@@ -29,6 +29,10 @@ Q_SIGNALS:
    * this platform (Windows x64 msi, macOS arm64 dmg).
    */
   void updateAssetFound(const QString &version, const QUrl &url, qint64 size);
+  /// The check worked and this is the newest version (latest is the release found, may be empty).
+  void upToDate(const QString &latest);
+  /// The check could not reach or read the release server.
+  void checkFailed(const QString &reason);
 
 private:
   static QString parseVersionResponse(const QByteArray &body);
